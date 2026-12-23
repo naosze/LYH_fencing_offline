@@ -1,6 +1,12 @@
-```javascript
-const CACHE_NAME = 'lyh-fencing-offline-v1';
-const ASSETS = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'lyh-fencing-offline-v2';
+const ASSETS = [
+  './',
+  './index.html',
+  './style.css',
+  './app-core.js',
+  './app-main.js',
+  './manifest.json'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -16,7 +22,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// 優先秒開本機快取（在大陸連不到 GitHub 也不會卡死），有網時在背景自動更新
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -38,4 +43,3 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
-```
