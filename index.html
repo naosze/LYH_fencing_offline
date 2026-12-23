@@ -428,6 +428,11 @@
 </div>
 
 <button id="scrollTopBtn" class="scroll-top-btn hidden" onclick="scrollToTop()" title="Back to Top">⬆</button>
+  <script>
+window.onerror = function(msg, url, line) {
+  alert('錯誤：' + msg + '\n檔案：' + url + '\n第 ' + line + ' 行');
+};
+</script>
 <script src="./app-core.js"></script>
 <script src="./app-main.js"></script>
 </body>
