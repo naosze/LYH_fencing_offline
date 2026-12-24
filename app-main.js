@@ -4,14 +4,15 @@ function updateBackBtn() {
 
 function pushNavState() {
   navHistory.push({
-    tab: currentTab,
-    summaryMode: summaryMode,
-    selectedTag: selectedTag,
+    tab: currentTab, summaryMode, selectedTag,
     searchInput: $('searchInput')?.value || '',
     sumSearch: $('sumSearch')?.value || '',
     sumMonth: $('sumMonthFilter')?.value || 'ALL',
     sumStage: $('sumStageFilter')?.value || 'ALL',
     sumResult: $('sumResultFilter')?.value || 'ALL',
+    sumScoreBasis: $('sumScoreBasis')?.value || 'avg',
+    sumScoreSort: $('sumScoreSort')?.value || 'date',
+    sumPerfFilter: $('sumPerfFilter')?.value || 'ALL',
     scrollY: window.scrollY || 0
   });
   if (navHistory.length > 25) navHistory.shift();
@@ -29,6 +30,9 @@ function goBack() {
   $('sumMonthFilter').value = p.sumMonth || 'ALL';
   $('sumStageFilter').value = p.sumStage || 'ALL';
   $('sumResultFilter').value = p.sumResult || 'ALL';
+  if ($('sumScoreBasis')) $('sumScoreBasis').value = p.sumScoreBasis || 'avg';
+  if ($('sumScoreSort')) $('sumScoreSort').value = p.sumScoreSort || 'date';
+  if ($('sumPerfFilter')) $('sumPerfFilter').value = p.sumPerfFilter || 'ALL';
   if ($('tagFilterSelect')) $('tagFilterSelect').value = selectedTag;
   switchTab(p.tab, null, true);
   syncAllClearButtons();
@@ -42,6 +46,8 @@ function jumpToMatchDetail(matchId) {
   $('sumMonthFilter').value = 'ALL';
   $('sumStageFilter').value = 'ALL';
   $('sumResultFilter').value = 'ALL';
+  if ($('sumPerfFilter')) $('sumPerfFilter').value = 'ALL';
+  if ($('sumScoreSort')) $('sumScoreSort').value = 'date';
   expandedBoutIds.add(matchId);
   switchTab('summary', null, true);
   syncAllClearButtons();
@@ -80,14 +86,12 @@ function jumpToOpponent(n) {
   switchTab('lookup', null, true);
 }
 
-function toggleCoachMode() {}
-
 function switchTab(tab, btn, skip) {
   if (tab === 'add') tab = 'summary';
   if (!skip && tab !== currentTab) pushNavState();
   currentTab = tab;
   ['summary', 'lookup', 'add', 'settings'].forEach(t0 => {
-    $('tab-' + t0).classList.toggle('hidden', t0 !== tab);
+    $('tab-' + t0)?.classList.toggle('hidden', t0 !== tab);
   });
   $('appShell').classList.toggle('wide', tab === 'summary');
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -191,6 +195,63 @@ function toggleRemarkText(id) {
   renderSummary();
 }
 
+function toggleSumFilters() {
+  $('sumFilterDrawer')?.classList.toggle('hidden');
+  renderSumFilterStatus();
+}
+
+function clearSingleSumFilter(id) {
+  const el = $(id); if (!el) return;
+  el.value = (id === 'sumScoreBasis') ? 'avg' : ((id === 'sumScoreSort') ? 'date' : 'ALL');
+  renderSummary();
+}
+
+function resetSumFilters() {
+  if ($('sumMonthFilter')) $('sumMonthFilter').value = 'ALL';
+  if ($('sumStageFilter')) $('sumStageFilter').value = 'ALL';
+  if ($('sumResultFilter')) $('sumResultFilter').value = 'ALL';
+  if ($('sumScoreBasis')) $('sumScoreBasis').value = 'avg';
+  if ($('sumScoreSort')) $('sumScoreSort').value = 'date';
+  if ($('sumPerfFilter')) $('sumPerfFilter').value = 'ALL';
+  renderSummary();
+}
+
+function renderSumFilterStatus() {
+  const defs = [
+    { id: 'sumMonthFilter', def: 'ALL' },
+    { id: 'sumStageFilter', def: 'ALL' },
+    { id: 'sumResultFilter', def: 'ALL' },
+    { id: 'sumScoreBasis', def: 'avg' },
+    { id: 'sumScoreSort', def: 'date' },
+    { id: 'sumPerfFilter', def: 'ALL' }
+  ];
+  const active = [];
+  defs.forEach(d => {
+    const sel = $(d.id);
+    if (sel && sel.value !== d.def) {
+      const txt = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : sel.value;
+      active.push({ id: d.id, label: txt });
+    }
+  });
+  const drawerOpen = !$('sumFilterDrawer')?.classList.contains('hidden');
+  const btn = $('sumFilterBtn');
+  if (btn) {
+    btn.classList.toggle('has-active', active.length > 0 || drawerOpen);
+    btn.textContent = active.length > 0 ? `${t('btn_filter')} (${active.length})` : t('btn_filter');
+  }
+  const chips = $('sumActiveChips');
+  if (chips) {
+    if (!active.length) {
+      chips.classList.add('hidden');
+      chips.innerHTML = '';
+    } else {
+      chips.classList.remove('hidden');
+      chips.innerHTML = active.map(a => `<button type="button" class="sum-chip-x" onclick="clearSingleSumFilter('${a.id}')">${esc(a.label)} ✕</button>`).join('') +
+        `<button type="button" class="sum-chip-reset" onclick="resetSumFilters()">${esc(t('btn_reset_filter'))}</button>`;
+    }
+  }
+}
+
 function renderSummary() {
   const wrap = $('summaryTableWrap');
   try {
@@ -203,8 +264,12 @@ function renderSummary() {
     const mF = $('sumMonthFilter')?.value || 'ALL';
     const sF = $('sumStageFilter')?.value || 'ALL';
     const rF = $('sumResultFilter')?.value || 'ALL';
+    const scBasis = $('sumScoreBasis')?.value || 'avg';
+    const scSort = $('sumScoreSort')?.value || 'date';
+    const perfF = $('sumPerfFilter')?.value || 'ALL';
+    renderSumFilterStatus();
 
-    const filtered = allMatches.filter(m => {
+    const baseFiltered = allMatches.filter(m => {
       if (mF !== 'ALL' && !safeStr(m.date).startsWith(mF)) return false;
       if (sF !== 'ALL' && m.stage !== sF) return false;
       if (rF !== 'ALL' && getScoreColorClass(m) !== rF) return false;
@@ -217,8 +282,8 @@ function renderSummary() {
       return true;
     });
 
-    const nonRef = filtered.filter(m => !m.is_reference);
-    const toursCount = getTournamentGroups(filtered).length;
+    const nonRef = baseFiltered.filter(m => !m.is_reference);
+    const toursCount = getTournamentGroups(baseFiltered).length;
     const ind = nonRef.filter(m => m.result === 'W' || m.result === 'L');
     const wins = ind.filter(m => m.result === 'W').length;
     const pB = ind.filter(m => m.stage === 'Poule'), pW = pB.filter(m => m.result === 'W').length;
@@ -238,15 +303,22 @@ function renderSummary() {
       `<span style="cursor:pointer" data-h="${esc(h3)}" onclick="showStatHint(this.dataset.h)">P <b>${pPct}</b></span><span class="sep">|</span>` +
       `<span style="cursor:pointer" data-h="${esc(h4)}" onclick="showStatHint(this.dataset.h)">DE <b>${dPct}</b></span>`;
 
-    if (!filtered.length) {
-      wrap.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted)">${esc(t('no_data'))}</div>`;
-      return;
-    }
-
     if (summaryMode === 'bouts') {
+      const boutList = baseFiltered.filter(m => matchesPerfFilter(getBoutScores(m), scBasis, perfF));
+      if (!boutList.length) {
+        wrap.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted)">${esc(t('no_data'))}</div>`;
+        return;
+      }
+
       const tourMaxDate = {};
-      getTournamentGroups(filtered).forEach(g => { tourMaxDate[g.key] = g.maxDate || ''; });
-      const sortedAll = [...filtered].sort((a, b) => {
+      getTournamentGroups(boutList).forEach(g => { tourMaxDate[g.key] = g.maxDate || ''; });
+      const sortedAll = [...boutList].sort((a, b) => {
+        if (scSort === 'desc' || scSort === 'asc') {
+          const va = getBasisScore(getBoutScores(a), scBasis), vb = getBasisScore(getBoutScores(b), scBasis);
+          if (va === null && vb !== null) return 1;
+          if (va !== null && vb === null) return -1;
+          if (va !== null && vb !== null && va !== vb) return scSort === 'desc' ? (vb - va) : (va - vb);
+        }
         const ka = getMatchTourKey(a), kb = getMatchTourKey(b);
         if (ka !== kb) return safeStr(tourMaxDate[kb]).localeCompare(safeStr(tourMaxDate[ka])) || safeStr(b.date).localeCompare(safeStr(a.date)) || safeStr(a.competition).localeCompare(safeStr(b.competition));
         return compareBoutsInTour(a, b);
@@ -254,6 +326,7 @@ function renderSummary() {
 
       const rowsHtml = sortedAll.map(m => {
         const opp = getDisplayOpp(m), isOpen = expandedBoutIds.has(m.match_id);
+        const mSc = getBoutScores(m), scChips = renderScoreChipsHtml(mSc, { sm: true, right: false });
         const tsBtns = (m.timestamps || []).map(x => `<a class="ts-btn" href="${esc(ytJumpUrl(m.youtube_url, x.sec))}" target="_blank">▶ ${esc(x.time)} ${esc(x.note)}</a>`).join('');
         const pts = (m.remark_points || []).map(x => safeStr(x).trim()).filter(Boolean);
         const rawRem = safeStr(m.remark).trim(), rawC = safeStr(m.coach_note).trim();
@@ -264,7 +337,7 @@ function renderSummary() {
         let remHtml = '<span style="color:#cbd5e1">-</span>';
         if (studentDisplay || rawC) {
           const sNew = (studentDisplay && isWithin14Days(m.remark_at)) ? `<span class="new-badge nb-rem">${t('nb_rem')}</span> ` : '';
-          const cNew = (rawC && isWithin14Days(m.coach_note_at)) ? `<span class="new-badge nb-cn">${t('nb_cn')}</span> ` : '';
+          const cNew = ((rawC || mSc.coach !== null) && isWithin14Days(m.coach_note_at)) ? `<span class="new-badge nb-cn">${t('nb_cn')}</span> ` : '';
           const sHtml = studentDisplay ? `<div class="${isLong && !isRO ? 'remark-clamp' : 'remark-full'}">${sNew}${esc(studentDisplay)}</div>` : '';
           const cHtml = rawC ? `<div class="inline-cn ${isLong && !isRO ? 'remark-clamp' : 'remark-full'}">${cNew}👨‍🏫 ${esc(rawC)}</div>` : '';
           remHtml = sHtml + cHtml + (isLong ? `<span class="remark-toggle" onclick="event.stopPropagation();toggleRemarkText('${esc(m.match_id)}')">${isRO ? t('collapse') : t('expand')}</span>` : '');
@@ -273,9 +346,10 @@ function renderSummary() {
         const actionBtns = `${m.youtube_url ? `<a class="ts-btn" style="background:#fff1f2;margin:0" href="${esc(m.youtube_url)}" target="_blank">${t('btn_watch')}</a>` : ''}${m.result_url ? `<a class="ext-link blue" style="margin:0 4px" href="${esc(m.result_url)}" target="_blank">${t('btn_res')}</a>` : ''}`;
         const handDesc = opp.handedness === 'Left' ? t('hand_l') : (opp.handedness === 'Right' ? t('hand_r') : t('hand_u'));
 
-        const detailRow = isOpen ? `<tr class="detail-row"><td colspan="8"><div style="display:flex;flex-direction:column;gap:6px;font-size:12px">
+        const detailRow = isOpen ? `<tr class="detail-row"><td colspan="7"><div style="display:flex;flex-direction:column;gap:6px;font-size:12px">
           <div><b>${t('lbl_tour_full')}</b>${esc(m.date)} · ${esc(m.competition)} ${esc(m.category)} (${esc(m.round_label || m.stage)}) ${getNewBadgesHtml(m, latestTourKey, { match: true, rem: false, cn: false, vid: true })}</div>
           <div><b>${t('lbl_club')}</b>${esc(m.opponent_team || opp.club_school || '-')} (${handDesc})</div>
+          ${renderScoreChipsHtml(mSc, {})}
           <div><b>${t('lbl_review')}</b>${renderStudentReviewHtml(m, { showEmpty: true })}</div>
           ${renderCoachNoteHtml(m)}
           <div>${(m.tags || []).map(x => `<span class="tag">${esc(x)}</span>`).join('')} ${tsBtns}</div>
@@ -285,7 +359,6 @@ function renderSummary() {
 
         const scoreDisp = (m.result === 'Team' && Number(m.my_score) === 0 && Number(m.opp_score) === 0) ? t('team_lbl') : `${m.my_score}:${m.opp_score}`;
         const tmIcon = (m.team_match_id && db[currentKidId]?.team_logs?.[m.team_match_id]) ? '👥' : '';
-        const cnBtn = `<span class="cn-btn ${rawC ? 'has' : ''}" style="cursor:default">${rawC ? '👨‍🏫' : '-'}</span>`;
         const matchNew = (getMatchTourKey(m) === latestTourKey) ? `<span class="new-badge nb-match">${t('nb_match')}</span>` : '';
         const vidNew = (m.youtube_url && isWithin14Days(m.video_at)) ? `<span class="new-badge nb-vid" style="display:block;margin:2px auto 0;width:fit-content">NEW</span>` : '';
         const oppHtml = opp.isRef
@@ -296,17 +369,31 @@ function renderSummary() {
           <td class="col-date" style="line-height:1.2"><div style="font-weight:700;font-size:10px">${esc(abbrDate(m.date))}</div><div style="font-size:9px;color:var(--muted)">${esc(abbrStageRound(m))}</div>${matchNew}</td>
           <td class="col-comp"><div class="ellipsis-line" style="margin:0;color:var(--text);font-weight:600;font-size:10.5px">${esc(abbrComp(m.competition))}</div></td>
           <td class="col-opp">${oppHtml}${m.opponent_team ? `<div class="team-sub">(${esc(m.opponent_team)})</div>` : ''}</td>
-          <td class="col-score"><span class="mini-score ${esc(getScoreColorClass(m))}">${scoreDisp}</span></td>
+          <td class="col-score"><span class="mini-score ${esc(getScoreColorClass(m))}">${scoreDisp}</span><div style="display:flex;justify-content:center">${scChips}</div></td>
           <td class="col-yt">${ytIconBtn(m.youtube_url, '', 'Video')}${vidNew}</td>
-          <td class="col-cn">${cnBtn}</td>
           <td class="col-rem" style="font-size:11px;color:#334155">${remHtml}</td>
           <td class="col-note" style="white-space:nowrap">${tmIcon}<span class="tour-arrow sm">${isOpen ? '▲' : '▼'}</span></td>
         </tr>${detailRow}`;
       }).join('');
 
-      wrap.innerHTML = `<table class="master-table"><thead><tr><th class="col-date">${t('col_date')}</th><th class="col-comp">${t('col_comp')}</th><th class="col-opp">${t('col_opp')}</th><th class="col-score">${t('col_score')}</th><th class="col-yt">${t('col_yt')}</th><th class="col-cn">${t('col_cn')}</th><th class="col-rem">${t('col_rem')}</th><th class="col-note"></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+      wrap.innerHTML = `<table class="master-table"><thead><tr><th class="col-date">${t('col_date')}</th><th class="col-comp">${t('col_comp')}</th><th class="col-opp">${t('col_opp')}</th><th class="col-score">${t('col_score')}</th><th class="col-yt">${t('col_yt')}</th><th class="col-rem">${t('col_rem')}</th><th class="col-note"></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
     } else {
-      currentSummaryGroups = getTournamentGroups(filtered);
+      let groups = getTournamentGroups(baseFiltered).filter(g => matchesPerfFilter(getTourScores(g), scBasis, perfF));
+      if (scSort === 'desc' || scSort === 'asc') {
+        groups.sort((a, b) => {
+          const va = getBasisScore(getTourScores(a), scBasis), vb = getBasisScore(getTourScores(b), scBasis);
+          if (va === null && vb !== null) return 1;
+          if (va !== null && vb === null) return -1;
+          if (va !== null && vb !== null && va !== vb) return scSort === 'desc' ? (vb - va) : (va - vb);
+          return safeStr(b.maxDate).localeCompare(safeStr(a.maxDate));
+        });
+      }
+      currentSummaryGroups = groups;
+      if (!groups.length) {
+        wrap.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted)">${esc(t('no_data'))}</div>`;
+        return;
+      }
+
       const rowsHtml = currentSummaryGroups.map((g, idx) => {
         const sorted = sortBoutsInTour(g.matches);
         const gInd = sorted.filter(m => !m.is_reference && (m.result === 'W' || m.result === 'L'));
@@ -316,13 +403,14 @@ function renderSummary() {
         const cats = [...new Set(sorted.map(m => m.category).filter(Boolean))].join(' / ');
         const dateLabel = fmtDateLabel(g.minDate, g.maxDate, false);
         const isOpen = expandedTourKeys.has(g.key);
+        const tSc = getTourScores(g), tScChips = renderScoreChipsHtml(tSc, { sm: true, right: true });
         const tmIds = [...new Set(sorted.map(m => m.team_match_id).filter(Boolean))];
         const teamLogsHtml = tmIds.map(tid => renderTeamLogWidget(tid, `tour_${g.key}`)).join('');
         const tourPlUrl = (sorted.find(m => safeStr(m.playlist_url).includes('list='))?.playlist_url) || (sorted.find(m => safeStr(m.youtube_url).includes('list=')) || sorted.find(m => m.youtube_url))?.youtube_url || '';
         const tourYtIcon = ytIconBtn(tourPlUrl, 'lg', 'Playlist / Video');
         const tourIsNew = (g.key === latestTourKey);
-        const hasNewSubRem = sorted.some(m => (safeStr(m.remark).trim() || (m.remark_points && m.remark_points.length)) && isWithin14Days(m.remark_at));
-        const hasNewSubCn = sorted.some(m => safeStr(m.coach_note).trim() && isWithin14Days(m.coach_note_at));
+        const hasNewSubRem = sorted.some(m => (safeStr(m.remark).trim() || (m.remark_points && m.remark_points.length) || sanitizeScoreVal(m.self_score) !== null) && isWithin14Days(m.remark_at));
+        const hasNewSubCn = sorted.some(m => (safeStr(m.coach_note).trim() || sanitizeScoreVal(m.coach_score) !== null) && isWithin14Days(m.coach_note_at));
         const hasNewSubVid = sorted.some(m => safeStr(m.youtube_url).trim() && isWithin14Days(m.video_at));
         const tourBadges = `${tourIsNew ? `<span class="new-badge nb-match">${t('nb_match')}</span>` : ''}${hasNewSubRem ? `<span class="new-badge nb-rem">${t('nb_rem')}</span>` : ''}${hasNewSubCn ? `<span class="new-badge nb-cn">${t('nb_cn')}</span>` : ''}${hasNewSubVid ? `<span class="new-badge nb-vid">${t('nb_vid')}</span>` : ''}`;
 
@@ -330,6 +418,7 @@ function renderSummary() {
         if (isOpen) {
           const subRows = sorted.map(m => {
             const opp = getDisplayOpp(m);
+            const mSc = getBoutScores(m), subScChips = renderScoreChipsHtml(mSc, { sm: true });
             const tsBtns = (m.timestamps || []).map(x => `<a class="ts-btn" href="${esc(ytJumpUrl(m.youtube_url, x.sec))}" target="_blank">▶ ${esc(x.time)} ${esc(x.note)}</a>`).join('');
             const subBtns = m.youtube_url ? ytIconBtn(m.youtube_url, '', 'Video') : '';
             const oppDisp = opp.isRef ? `<span style="font-weight:700;color:var(--muted)">${esc(opp.name)}</span>` : `<span class="bout-opp-link" data-opp="${esc(opp.name)}" onclick="jumpToOpponent(this.dataset.opp)">${esc(opp.name)}</span>${opp.handedness === 'Left' ? ' ⚠️' : ''}`;
@@ -338,6 +427,7 @@ function renderSummary() {
             return `<tr><td>
               <div style="font-size:11px;color:var(--muted);font-weight:700">${esc(abbrStageRound(m))} ${subBdg}</div>
               <div style="margin-top:2px">${oppDisp}${m.opponent_team ? ` <span class="team-sub">(${esc(m.opponent_team)})</span>` : ''}</div>
+              ${subScChips}
               ${subRevHtml ? `<div style="margin-top:3px">${subRevHtml}</div>` : ''}
               ${(m.tags && m.tags.length) ? `<div style="margin-top:2px">${m.tags.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : ''}
               ${renderCoachNoteHtml(m)}<div>${tsBtns}</div>
@@ -354,11 +444,11 @@ function renderSummary() {
         const statDisp = onlyRef ? t('ref_opp') : (gInd.length ? (lang === 'en' ? `${gW}W ${gInd.length - gW}L` : `${gW}勝 ${gInd.length - gW}負`) : `${t('team_lbl')} ${sorted.length}`);
         return `<tr class="clickable-row" onclick="toggleTourRow(${idx})">
           <td><div style="font-weight:800;font-size:13px">${esc(g.competition)}${tourYtIcon}${tourBadges}</div><div class="ellipsis-line">${esc(dateLabel)}${cats ? ' · ' + esc(cats) : ''}</div></td>
-          <td style="width:94px;text-align:right;white-space:nowrap"><div style="font-weight:800;font-size:13px">${statDisp}</div><div style="font-size:11px;color:var(--muted)">${ts}:${tr}</div></td>
+          <td style="width:128px;text-align:right;white-space:nowrap"><div style="font-weight:800;font-size:13px">${statDisp} <span style="font-size:11px;font-weight:600;color:var(--muted)">(${ts}:${tr})</span></div>${tScChips}</td>
           <td style="width:36px;text-align:right"><span class="tour-arrow">${isOpen ? '▲' : '▼'}</span></td>
         </tr>${detailRow}`;
       }).join('');
-      wrap.innerHTML = `<table class="master-table"><thead><tr><th>${t('th_tour')}</th><th style="width:94px;text-align:right">${t('th_stat')}</th><th style="width:36px"></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+      wrap.innerHTML = `<table class="master-table"><thead><tr><th>${t('th_tour')}</th><th style="width:128px;text-align:right">${t('th_stat')}</th><th style="width:36px"></th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
     }
     syncAllClearButtons();
   } catch (err) {
@@ -386,16 +476,7 @@ function renderLookupDropdowns() {
     else if (selectedTag && !tagMap[selectedTag]) { selectedTag = ''; tSel.value = ''; }
   }
 }
-
-function onQuickPickChange() {
-  const v = $('quickPickSelect').value;
-  if (!v) return;
-  selectedTag = '';
-  if ($('tagFilterSelect')) $('tagFilterSelect').value = '';
-  $('searchInput').value = v;
-  renderLookup();
-  $('quickPickSelect').value = '';
-}
+function onQuickPickChange() { const v = $('quickPickSelect').value; if (!v) return; selectedTag = ''; if ($('tagFilterSelect')) $('tagFilterSelect').value = ''; $('searchInput').value = v; renderLookup(); $('quickPickSelect').value = ''; }
 function onTagFilterChange() { selectedTag = $('tagFilterSelect').value || ''; renderLookup(); }
 function clearTagFilter() { selectedTag = ''; if ($('tagFilterSelect')) $('tagFilterSelect').value = ''; renderLookup(); }
 
@@ -427,11 +508,12 @@ function renderTagLookup() {
     const tsBtns = (m.timestamps || []).map(x => `<a class="ts-btn" href="${esc(ytJumpUrl(m.youtube_url, x.sec))}" target="_blank">▶ ${esc(x.time)} ${esc(x.note)}</a>`).join('');
     const oppH = opp.isRef ? esc(opp.name) : `vs <span class="bout-opp-link" data-opp="${esc(opp.name)}" onclick="jumpToOpponent(this.dataset.opp)">${esc(opp.name)}</span>${opp.handedness === 'Left' ? ' ⚠️' : ''}`;
     const scoreP = m.stage === 'Team' ? `${t('team_lbl')} ${m.my_score}:${m.opp_score}` : `${m.result === 'W' ? t('bout_w') : t('bout_l')} ${m.my_score}:${m.opp_score}`;
+    const scChips = renderScoreChipsHtml(getBoutScores(m), { right: true });
     const revHtml = renderStudentReviewHtml(m, { showEmpty: false });
     return `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
         <div><div style="font-size:11px;color:var(--muted)">${esc(m.date)} · ${esc(m.competition)} (${esc(abbrStageRound(m))}) ${getNewBadgesHtml(m, latestTourKey)}</div><div style="font-weight:800;font-size:15px">${oppH}</div></div>
-        <div class="score-pill ${esc(getScoreColorClass(m))}">${scoreP}</div>
+        <div style="text-align:right"><div class="score-pill ${esc(getScoreColorClass(m))}">${scoreP}</div>${scChips}</div>
       </div>
       ${revHtml ? `<div style="margin-top:5px"><b>${t('lbl_review')}</b>${revHtml}</div>` : ''}
       ${renderCoachNoteHtml(m)}
@@ -447,17 +529,12 @@ function toggleOppBout(id, def) {
   oppBoutToggleState[id] = !cur;
   renderOpponentLookup();
 }
-
 function focusOppBout(oid, mid) {
   oppBoutToggleState[mid] = true;
   renderOpponentLookup();
   setTimeout(() => {
     const el = $('oppBout_' + oid + '_' + mid);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.style.boxShadow = '0 0 0 2px var(--primary)';
-      setTimeout(() => { el.style.boxShadow = ''; }, 1400);
-    }
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.style.boxShadow = '0 0 0 2px var(--primary)'; setTimeout(() => { el.style.boxShadow = ''; }, 1400); }
   }, 40);
 }
 
@@ -465,10 +542,7 @@ function renderOpponentLookup() {
   const q = safeStr($('searchInput').value).trim().toLowerCase(), matches = db[currentKidId]?.matches || [], c = $('lookupResults');
   const latestTourKey = getLatestTourKey(matches);
   const opps = sortOpponentsList(db.opponents.filter(o => matches.some(m => !m.is_reference && m.opponent_id === o.opponent_id) && (!q || safeStr(o.name).toLowerCase().includes(q) || safeStr(o.club_school).toLowerCase().includes(q) || (o.aliases || []).some(a => safeStr(a).toLowerCase().includes(q)))), matches);
-  if (!opps.length) {
-    c.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">${matches.length ? `${esc(t('not_found'))} "${esc(q)}"` : esc(t('no_opp'))}</div>`;
-    return;
-  }
+  if (!opps.length) { c.innerHTML = `<div class="card" style="text-align:center;color:var(--muted)">${matches.length ? `${esc(t('not_found'))} "${esc(q)}"` : esc(t('no_opp'))}</div>`; return; }
   c.innerHTML = opps.map(opp => {
     const h2hAsc = matches.filter(m => m.opponent_id === opp.opponent_id).sort((a, b) => safeStr(a.date).localeCompare(safeStr(b.date)) || compareBoutsInTour(a, b));
     const h2hDesc = [...h2hAsc].reverse();
@@ -482,6 +556,7 @@ function renderOpponentLookup() {
       const isLatest = (idx === 0), isOpen = (oppBoutToggleState[m.match_id] !== undefined) ? oppBoutToggleState[m.match_id] : isLatest;
       const tsBtns = (m.timestamps || []).map(x => `<a class="ts-btn" href="${esc(ytJumpUrl(m.youtube_url, x.sec))}" target="_blank">▶ ${esc(x.time)} ${esc(x.note)}</a>`).join('');
       const scoreTxt = (m.result === 'Team' && Number(m.my_score) === 0 && Number(m.opp_score) === 0) ? t('team_lbl') : `${m.stage === 'Team' ? t('team_lbl') + ' ' : ''}${m.my_score}:${m.opp_score}`;
+      const mSc = getBoutScores(m), scChips = renderScoreChipsHtml(mSc, { sm: true });
       const hasRem = !!(safeStr(m.remark).trim() || (m.remark_points && m.remark_points.length)), hasCn = !!safeStr(m.coach_note).trim();
       const miniBadges = `${ytIconBtn(m.youtube_url, 'sm', 'Video')}${hasCn ? ' 👨‍🏫' : ''}${(!isOpen && hasRem) ? ' 📝' : ''}`;
       const bBadges = getNewBadgesHtml(m, latestTourKey);
@@ -497,7 +572,7 @@ function renderOpponentLookup() {
       </div>` : '';
       return `<div id="oppBout_${esc(opp.opponent_id)}_${esc(m.match_id)}" class="opp-bout-item ${isLatest ? 'latest' : ''}">
         <div class="opp-bout-hdr" onclick="toggleOppBout('${esc(m.match_id)}',${isLatest})">
-          <div style="min-width:0"><div class="opp-bout-title">${isLatest ? `<span style="color:var(--primary)">${t('latest_tag')}</span> ` : ''}${esc(m.date)} · ${esc(m.competition)} ${bBadges}</div><div class="opp-bout-sub">${esc(abbrStageRound(m))}${m.opponent_team ? ' · ' + esc(m.opponent_team) : ''} ${miniBadges}</div></div>
+          <div style="min-width:0"><div class="opp-bout-title">${isLatest ? `<span style="color:var(--primary)">${t('latest_tag')}</span> ` : ''}${esc(m.date)} · ${esc(m.competition)} ${bBadges}</div><div class="opp-bout-sub">${esc(abbrStageRound(m))}${m.opponent_team ? ' · ' + esc(m.opponent_team) : ''} ${miniBadges}</div>${scChips}</div>
           <div class="opp-bout-right"><span class="mini-score ${esc(getScoreColorClass(m))}">${scoreTxt}</span><span class="opp-arrow">${isOpen ? '▲' : '▼'}</span></div>
         </div>${bodyHtml}
       </div>`;
@@ -509,28 +584,22 @@ function renderOpponentLookup() {
 }
 
 function renderSettings() {
-  applyModeUi();
   renderOfflinePanel();
 }
 
 function init() {
-  attachReadOnlyGuards();
   setupClearButtons();
   applyTheme(currentKidId);
   if ($('oppSortSelect')) $('oppSortSelect').value = oppSort;
   $('sumBoutBtn').classList.toggle('active', summaryMode === 'bouts');
   $('sumTourBtn').classList.toggle('active', summaryMode === 'tournament');
   $('expandAllBtn').classList.toggle('hidden', summaryMode !== 'tournament');
-  const b = $('coachToggle');
-  if (b) { b.classList.add('offline-active'); b.onclick = null; b.style.cursor = 'default'; }
   applyStaticI18n();
-  applyModeUi();
   loadOfflineDbFromStorage();
   refreshAll();
   if (location.protocol.startsWith('http')) {
     const mf = document.createElement('link');
-    mf.rel = 'manifest';
-    mf.href = './manifest.json';
+    mf.rel = 'manifest'; mf.href = './manifest.json';
     document.head.appendChild(mf);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
