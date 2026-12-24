@@ -121,8 +121,6 @@ main.folder-body{background:var(--bg);border-top:1.5px solid var(--border);borde
 .sc-muted{background:#f1f5f9;color:#64748b}
 .master-table .sc-chip{background:transparent!important;padding:0 3px;font-size:10px}
 .master-table .sc-chip.sc-good{color:#15803d}.master-table .sc-chip.sc-mid{color:#b45309}.master-table .sc-chip.sc-bad{color:#dc2626}
-.cn-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;font-size:12px;border:1px solid var(--border);background:#f8fafc}
-.cn-btn.has{background:#fef3c7;border-color:#fcd34d}
 .tag{display:inline-block;background:var(--primary-light);color:var(--primary);font-size:11px;padding:2px 7px;border-radius:5px;margin:2px 3px 2px 0;font-weight:600}
 .ts-btn{display:inline-flex;align-items:center;gap:4px;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;padding:4px 8px;border-radius:6px;font-size:12px;text-decoration:none;margin:4px 4px 0 0;font-weight:600}
 .yt-play-icon{display:inline-flex;align-items:center;justify-content:center;background:#fff1f2;color:#b91c1c;border:1.5px solid #fecaca;border-radius:7px;padding:3px 7px;font-size:13.5px;font-weight:800;line-height:1;text-decoration:none;vertical-align:middle;transition:transform .12s,background .12s}
@@ -155,13 +153,12 @@ table.master-table th:last-child,table.master-table td:last-child{padding-right:
 .ellipsis-line{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 tr.clickable-row{cursor:pointer;transition:background .35s;scroll-margin-top:110px}
 tr.clickable-row:hover{background:var(--thead)}
-.col-date{width:68px}.col-comp{width:104px}.col-opp{width:186px}.col-score{width:64px;text-align:center!important}.col-yt{width:38px;text-align:center!important}.col-cn{width:32px;text-align:center!important}.col-rem{width:auto}.col-note{width:34px;text-align:right!important}
+.col-date{width:68px}.col-comp{width:104px}.col-opp{width:186px}.col-score{width:64px;text-align:center!important}.col-yt{width:38px;text-align:center!important}.col-rem{width:auto}.col-note{width:34px;text-align:right!important}
 @media(max-width:600px){
   table.master-table th,table.master-table td{padding:7px 2px;font-size:10.5px}
   table.master-table th{font-size:9.5px}
   .bout-opp-link{font-size:11px;line-height:1.2}
-  .col-date{width:12%}.col-comp{width:11%}.col-opp{width:19%}.col-score{width:12%}.col-yt{width:7%}.col-cn{width:6%}.col-rem{width:26%}.col-note{width:7%}
-  .cn-btn{width:21px;height:21px;font-size:10.5px}
+  .col-date{width:12%}.col-comp{width:11%}.col-opp{width:19%}.col-score{width:12%}.col-yt{width:7%}.col-rem{width:32%}.col-note{width:7%}
   .yt-play-icon{padding:2px 5px;font-size:12px}
   .tour-arrow.sm{width:19px;height:19px;font-size:10px}
 }
