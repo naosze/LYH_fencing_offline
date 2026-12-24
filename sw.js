@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lyh-fencing-offline-v2';
+const CACHE_NAME = 'lyh-fencing-offline-v3';
 const ASSETS = [
   './',
   './index.html',
